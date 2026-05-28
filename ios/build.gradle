@@ -1,0 +1,30 @@
+apply plugin: 'java-library'
+apply plugin: 'robovm'
+
+sourceSets.main.java.srcDirs = [ "src/" ]
+sourceCompatibility = '1.8'
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+
+ext {
+    mainClassName = "com.Scripts.IOSLauncher"
+}
+
+launchIPhoneSimulator.dependsOn build
+launchIPadSimulator.dependsOn build
+launchIOSDevice.dependsOn build
+createIPA.dependsOn build
+
+robovm {
+    archs = "arm64"
+}
+
+eclipse.project.name = appName + "-ios"
+
+dependencies {
+    implementation project(":core")
+    api "com.mobidevelop.robovm:robovm-rt:$roboVMVersion"
+    api "com.mobidevelop.robovm:robovm-cocoatouch:$roboVMVersion"
+    api "com.badlogicgames.gdx:gdx-backend-robovm:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-ios"
+    api "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-ios"
+}

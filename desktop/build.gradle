@@ -1,0 +1,108 @@
+apply plugin: 'java-library'
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+
+sourceSets.main.java.srcDirs = [ "src/" ]
+sourceSets.main.resources.srcDirs = [ "../assets" ]
+
+project.ext.mainClassName = "com.Scripts.DesktopLauncher"
+project.ext.assetsDir = new File("../assets")
+
+import org.gradle.internal.os.OperatingSystem
+
+tasks.register('run', JavaExec) {
+    dependsOn classes
+    mainClass = project.mainClassName
+    classpath = sourceSets.main.runtimeClasspath
+    standardInput = System.in
+    workingDir = project.assetsDir
+    ignoreExitValue = true
+
+    if (OperatingSystem.current() == OperatingSystem.MAC_OS) {
+        jvmArgs += "-XstartOnFirstThread"
+    }
+}
+
+tasks.register('debug', JavaExec) {
+    dependsOn classes
+    mainClass = project.mainClassName
+    classpath = sourceSets.main.runtimeClasspath
+    standardInput = System.in
+    workingDir = project.assetsDir
+    ignoreExitValue = true
+    debug = true
+}
+
+tasks.register('dist', Jar) {
+    duplicatesStrategy(DuplicatesStrategy.EXCLUDE)
+    manifest {
+        attributes 'Main-Class': project.mainClassName
+    }
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    with jar
+}
+
+compileJava {
+    options.encoding = 'UTF-8'
+}
+
+dist.dependsOn classes
+
+eclipse.project.name = appName + "-desktop"
+
+dependencies {
+    implementation project(":core")
+    api "com.badlogicgames.gdx:gdx-backend-lwjgl:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    api "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+tasks.register('proguardJar', proguard.gradle.ProGuardTask) {
+    dependsOn dist
+
+    injars "$buildDir/libs/desktop-${version}.jar"
+    outjars "$buildDir/libs/rongthan-obf.jar"
+
+    def javaHome = System.getProperty('java.home')
+
+    if (new File("${javaHome}/lib/rt.jar").exists()) {
+        libraryjars "${javaHome}/lib/rt.jar"
+    } else {
+        libraryjars "${javaHome}/jmods/java.base.jmod"
+        libraryjars "${javaHome}/jmods/java.desktop.jmod"
+        libraryjars "${javaHome}/jmods/java.logging.jmod"
+        libraryjars "${javaHome}/jmods/java.datatransfer.jmod"
+        libraryjars "${javaHome}/jmods/java.prefs.jmod"
+        libraryjars "${javaHome}/jmods/jdk.unsupported.jmod"
+    }
+
+    keep 'public class com.Scripts.DesktopLauncher { public static void main(java.lang.String[]); }'
+
+    keep 'class com.badlogic.gdx.** { *; }'
+    keep 'class org.lwjgl.** { *; }'
+    keep 'class javazoom.** { *; }'
+    keep 'class net.java.games.input.** { *; }'
+
+    keepclassmembers 'enum * { public static **[] values(); public static ** valueOf(java.lang.String); }'
+
+    keepattributes 'Signature,InnerClasses,EnclosingMethod,*Annotation*'
+
+    dontwarn()
+    dontshrink()
+    dontoptimize()
+
+    allowaccessmodification()
+    adaptclassstrings()
+    overloadaggressively()
+
+    repackageclasses 'abcd'
+
+    printmapping "$buildDir/outputs/proguard/mapping.txt"
+    printconfiguration "$buildDir/outputs/proguard/configuration.txt"
+}
+
+dist.finalizedBy proguardJar
